@@ -1,12 +1,12 @@
 import {auth} from './auth.js';
 import {onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
-import {getFirestore,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import {getFirestore,doc,getDoc,setDoc,collection,addDoc,onSnapshot,query,orderBy,limit,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {cardioForDay,cardioSummary,ENVIRONMENTS,CARDIO_LEVELS} from './cardio-model.js';
 const $=id=>document.getElementById(id),db=getFirestore();
 const el=(tag,value)=>{const node=document.createElement(tag);node.textContent=value;return node;};
 export function initCardio({show}){
  let uid=null,generation=0,stop=null,logs=[],busy=false,lastKey='';
- $('openCardio').onclick=()=>show('cardioPage');$('cardioBack').onclick=()=>show('workouts');
+ $('cardioBack').onclick=()=>show('workouts');
  function render(){
   const program=window.nexorCoachState?.uid===uid?window.nexorCoachState?.program:null,profile=program?.profile,target=$('cardioDays');
   const key=JSON.stringify([program?.revision,uid,logs,busy]);if(key===lastKey)return;lastKey=key;target.replaceChildren();
@@ -26,6 +26,9 @@ export function initCardio({show}){
   const rows=$('cardioEvolutionRows');rows.replaceChildren();for(const log of logs){const row=document.createElement('tr');const date=log.performedAt?.toDate?.();const names={treadmill:'Esteira',bike:'Bicicleta',elliptical:'Elíptico',stairs:'Escada',march:'Marcha no lugar',steps:'Passos laterais',boxing:'Boxe de sombra'};row.append(el('td',date?date.toLocaleDateString('pt-BR'):'Salvando…'),el('td',names[log.mode]),el('td',CARDIO_LEVELS[log.level]),el('td',log.minutes+' min'));rows.append(row);}
   $('cardioEvolutionSummary').textContent=summary.sessions?summary.minutes+' min em '+summary.sessions+' registro(s) recente(s) (até 50). Não inclui séries ou cargas de musculação.':'Nenhum aeróbico registrado. Os minutos aparecerão aqui depois de registrar uma sessão.';
  }
+ window.nexorCardio={mount:(target,profile,index,sessionId)=>{
+ const suggested=cardioForDay(profile,index);if(!suggested)return;const article=document.createElement('article');article.className='cardio-session';article.append(el('h2','Aeróbico · '+suggested.name),el('p',suggested.minutes+' min sugeridos · '+suggested.effort),el('p',suggested.use),el('p',suggested.tip));const label=el('label','Minutos de aeróbico realizados'),input=document.createElement('input');input.type='number';input.min=1;input.max=120;input.value=suggested.minutes;label.append(input);const button=el('button','Registrar aeróbico realizado');button.className='btn outline';button.type='button';const feedback=el('p','');feedback.setAttribute('role','status');button.onclick=async()=>{const minutes=Number(input.value),account=uid;if(!account||!Number.isInteger(minutes)||minutes<1||minutes>120){feedback.textContent='Informe de 1 a 120 minutos efetivamente realizados.';return;}button.disabled=true;try{const ref=doc(db,'users',account,'cardioLogs','planned-'+sessionId);if(!(await getDoc(ref)).exists())await setDoc(ref,{mode:suggested.mode,environment:suggested.environment,level:suggested.level,minutes,dayIndex:index,performedAt:serverTimestamp()});feedback.textContent='Aeróbico registrado na Evolução.';button.textContent='Aeróbico registrado ✓';}catch{feedback.textContent='Não foi possível salvar. Tente novamente.';button.disabled=false;}};article.append(el('p','Ao terminar o aeróbico, registre aqui o tempo que fez. Esse registro não é duplicado ao clicar novamente.'),label,button,feedback);target.append(article);
+ }};window.dispatchEvent(new Event('nexor-activity-ready'));
  window.addEventListener('nexor-coach-changed',render);window.addEventListener('online',()=>{lastKey='';render();});window.addEventListener('offline',()=>{lastKey='';render();});
  onAuthStateChanged(auth,user=>{generation++;stop?.();uid=user?.uid??null;logs=[];busy=false;lastKey='';$('cardioStatus').textContent='';render();if(!uid)return;const token=generation;stop=onSnapshot(query(collection(db,'users',uid,'cardioLogs'),orderBy('performedAt','desc'),limit(50)),snap=>{if(token===generation){logs=snap.docs.map(s=>s.data());render();}},()=>{$('cardioStatus').textContent='Não foi possível carregar o histórico aeróbico.';});});
 }

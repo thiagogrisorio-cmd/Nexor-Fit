@@ -1,1 +1,24 @@
-{"score":4,"summary":"Protótipo privado e limitado, testado no emulador. Compatibilidade e estimativa de tempo são validadas pelo cliente; ainda não existe catálogo autoritativo em backend.","findings":[{"check":"Authority source / business logic","severity":"minor","issue":"O proprietário pode usar uma API própria para gravar IDs de exercícios de outro padrão em posições ainda não realizadas, ou estimativas diferentes do motor. Não permite acesso a outra conta, mas a ficha pode ficar incoerente.","recommendation":"Antes de lançamento amplo, considerar catálogo versionado confiável no backend e publicação validada. Não apresentar as recomendações como prescrição clínica."},{"check":"Access, schema and revision","severity":"minor","issue":"Sem vazamento entre contas identificado nos testes. Campos e listas são limitados; snapshots-base e séries feitas são protegidos na troca. Alguns caminhos malformados são negados ao exceder limite de avaliação, além da negação explícita.","recommendation":"Manter testes de fronteira e revisar regras juntamente com os contratos ao ampliar o catálogo ou os limites."}]}
+{
+  "score": 4,
+  "summary": "Protótipo privado e limitado. Registros de atividades são imutáveis, limitados e exclusivos do proprietário; registros de duração da ficha exigem sessão concluída. Nove cenários locais de regras passaram. Compatibilidade biomecânica e tempo ativo ainda dependem do cliente.",
+  "findings": [
+    {
+      "check": "Authority source / business logic",
+      "severity": "minor",
+      "issue": "O proprietário pode usar uma API própria para gravar IDs de exercícios de outro padrão em posições ainda não realizadas, ou estimativas diferentes do motor. Não permite acesso a outra conta, mas a ficha pode ficar incoerente.",
+      "recommendation": "Antes de lançamento amplo, considerar catálogo versionado confiável no backend e publicação validada. Não apresentar as recomendações como prescrição clínica."
+    },
+    {
+      "check": "Access, schema and revision",
+      "severity": "minor",
+      "issue": "Sem vazamento entre contas identificado nos testes. Campos e listas são limitados; snapshots-base e séries feitas são protegidos na troca. Alguns caminhos malformados são negados ao exceder limite de avaliação, além da negação explícita.",
+      "recommendation": "Manter testes de fronteira e revisar regras juntamente com os contratos ao ampliar o catálogo ou os limites."
+    },
+    {
+      "check": "Activity timestamps and elapsed duration",
+      "severity": "minor",
+      "issue": "Tempo ativo é calculado no cliente e pode ser adulterado pelo próprio usuário. Pausas e atividade ainda em andamento ficam neste navegador; registros concluídos sincronizam. Não concede acesso a outra conta.",
+      "recommendation": "Antes de lançamento amplo, revisar se pausas entre aparelhos exigem um relógio autoritativo em backend. Manter métricas como autorrelato, sem inferir calorias ou distância."
+    }
+  ]
+}

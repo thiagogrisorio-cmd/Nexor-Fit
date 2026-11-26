@@ -5,6 +5,13 @@ import {generateProgram} from '../coaching-engine.js';import {saveCoachingProgra
 let env;before(async()=>{env=await initializeTestEnvironment({projectId:'demo-nexor-coaching-tests',firestore:{rules:readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});await env.clearFirestore();});after(async()=>env?.cleanup());
 const deps={doc,runTransaction,serverTimestamp},program=generateProgram({level:'basic',goal:'muscle',focus:'balanced',days:3,minutes:30,equipment:[],adult:true});
 
+test('activity statistics are private, immutable, bounded and strength logs require a completed session',async()=>{
+ const uid='activities-owner',db=env.authenticatedContext(uid).firestore(),ref=doc(db,'users',uid,'activityLogs','avulso-a'),log={kind:'avulso',mode:'dance',seconds:125,sessionId:'',performedAt:serverTimestamp()};
+ await assertSucceeds(setDoc(ref,log));await assertFails(getDoc(doc(env.authenticatedContext('activities-other').firestore(),'users',uid,'activityLogs','avulso-a')));await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'users',uid,'activityLogs','avulso-a')));await assertFails(updateDoc(ref,{seconds:999}));
+ for(const [id,change]of [['zero',{seconds:0}],['long',{seconds:86401}],['fraction',{seconds:1.5}],['mode',{mode:'unknown'}],['extra',{secret:true}]])await assertFails(setDoc(doc(db,'users',uid,'activityLogs',id),{...log,...change}));
+ const strength={kind:'strength',mode:'strength',sessionId:'activity-strength',seconds:75,performedAt:serverTimestamp()},sRef=doc(db,'users',uid,'activityLogs','strength-activity-strength');await assertFails(setDoc(sRef,strength));await saveCoachingProgram({db,uid,program,expectedRevision:0,...deps});await createCoachedSession({db,uid,dayIndex:0,id:'activity-strength',...deps});await assertFails(setDoc(sRef,strength));await editCoachedSession({db,uid,id:'activity-strength',expectedRevision:1,finish:true,...deps});await assertSucceeds(setDoc(sRef,strength));await assertFails(setDoc(sRef,{...strength,seconds:100}));
+});
+
 test('expanded catalogue and split preferences persist at maximum size and reject malformed updates',async()=>{
  const uid='expanded-catalogue',db=env.authenticatedContext(uid).firestore(),ref=doc(db,'users',uid,'coaching','current');
  const p=generateProgram({adult:true,level:'advanced',goal:'muscle',focus:'balanced',days:6,minutes:75,environment:'gym',gymDays:6,cardioLevel:'none',cardioMinutes:0,trainingStyle:'split',lowerDays:3,gender:'female'});

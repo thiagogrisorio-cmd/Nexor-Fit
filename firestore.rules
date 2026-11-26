@@ -209,6 +209,12 @@ service cloud.firestore {
       allow create: if isOwner(uid) && id.size() <= 64 && validCardioLog(request.resource.data);
       allow update, delete: if false;
     }
+    function validActivityLog(d) { return d.keys().hasOnly(['kind','mode','sessionId','seconds','performedAt']) && d.seconds is int && d.seconds >= 1 && d.seconds <= 86400 && d.performedAt == request.time && d.sessionId is string && d.sessionId.size() <= 64 && ((d.kind == 'strength' && d.mode == 'strength' && d.sessionId.matches('^[a-zA-Z0-9-]{1,64}$')) || (d.kind == 'avulso' && d.sessionId == '' && d.mode in ['run','walk','hike','cycle','swim','dance','zumba','boxing','muaythai','jiujitsu','judo','karate','taekwondo','mma','capoeira','yoga','pilates','mobility','stretch','football','futsal','basketball','volleyball','tennis','beachtennis','padel','rowing','jumprope','functional','hiit','skating','surf','other'])); }
+    match /users/{uid}/activityLogs/{id} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && id.matches('^[a-zA-Z0-9-]{1,80}$') && validActivityLog(request.resource.data) && (request.resource.data.kind != 'strength' || (id == 'strength-'+request.resource.data.sessionId && get(/databases/$(database)/documents/users/$(uid)/coachSessions/$(request.resource.data.sessionId)).data.status == 'completed'));
+      allow update, delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
